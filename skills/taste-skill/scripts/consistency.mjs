@@ -6,8 +6,11 @@
 //     [--category "kettle"] [--audience "small offices"] [--place "Porto,Ribeira"]
 //     [--products "Kettle One,Kettle Two"] [--primary "Order a kettle"] [--known-brand] [--page tech|gaming|software|product|place|service]
 //     [--tech-subject] [--address-allow "Weserstraße 58|+354 555 0142"] [--rhythm-widths 1440,768,390]
-//     [--out dir] [--root dir] [--port 5200] [--json] [--quick] [--stops] [--no-sweep] [--no-slow] [--no-reduced] [--no-hidden] [--no-gl-fallback]
+//     [--out dir] [--root dir] [--port 5200] [--json] [--quick] [--lite] [--stops] [--no-sweep] [--no-slow] [--no-reduced] [--no-hidden] [--no-gl-fallback]
 //     [--no-visuals] [--no-address] [--no-rhythm] [--no-rhythm-expand] [--no-motion-hooks] [--deadline <seconds>]
+// --lite: the light run: two widths (1440,390), --quick, no sweep, no narrow pass and no module but the page's own pixel
+// checks (visuals, address). For a busy machine or a page checked while it is built; every skipped check is named as
+// not checked in the report.
 // --deadline: the whole check's time (else $TASTE_SKILL_CHECK_DEADLINE, in seconds; by default 6 minutes with --quick, 8
 // with --quick on a page that asks for WebGL, 20 without --quick). Past it the checker says the page, the step and the
 // browser call it was waiting for, stops its Chrome by PID and exits 2 (lib/deadline.mjs): it never waits for ever.
@@ -4576,6 +4579,19 @@ function bigHosts() {
 // --root: a built site's folder, served instead of the page's own so its root-relative links (/style.css) resolve
 const ROOT = opt('root', null);
 if (ROOT !== null && (ROOT === undefined || !String(ROOT) || String(ROOT).startsWith('--'))) { console.error('--root needs a folder'); process.exit(2); }
+// --lite: the light run, for a busy machine or a page checked while it is built: two widths (1440, the desktop, and 390,
+// the phone), --quick, no sweep, no narrow pass, and no module but the page's own pixel checks. The reloads (gl-fallback,
+// reduced-motion, hidden-content, the slow line), the extra tab walks (rhythm, rules, finish, pictures2, phone2) and the
+// extras (basics, area, motion-hooks, story, choices, study, screens, slips) are named as not checked in the report.
+// Flags read normally: a --widths, --narrow or --quick the user writes is read as written (the first one wins).
+if (has('lite')) {
+  const implied = ['--quick', '--no-sweep', '--no-slow', '--no-reduced', '--no-hidden', '--no-gl-fallback',
+    '--no-rhythm', '--no-rules', '--no-motion', '--no-finish', '--no-pictures2', '--no-phone2', '--no-basics',
+    '--no-area', '--no-motion-hooks', '--no-story', '--no-choices', '--no-study', '--no-screens', '--no-slips'];
+  if (!argv.includes('--widths')) implied.push('--widths', '1440,390');
+  if (!argv.includes('--narrow')) implied.push('--no-narrow');
+  argv.push(...implied);
+}
 // widths as 1440,390 or with a height, 1440x800
 const WIDTHS = opt('widths', '1440,1024,820,768,390').split(',').map((v) => { const [w, h] = v.split('x').map(Number); return { w, h: h || null }; }).filter((v) => v.w >= 280);
 const PROBE = opt('probe', null); // debugging: an expression evaluated in the page after the first scroll pass
@@ -4615,7 +4631,7 @@ const PAGE_FLAG = opt('page', ''), TYPE_ONLY = opt('type', ''), TYPE_FLAG = PAGE
 const target = argv[0];
 const specimen = partFixture(target);
 if (!target) {
-  console.error('usage: node consistency.mjs <url or file> [--widths 1440,1024,820,768,390] [--profile dir in the OS temp folder or .taste-skill] [--category ..] [--audience ..] [--place ..] [--products ..] [--primary ..] [--known-brand] [--page tech|gaming|software|product|place|service] [--tech-subject] [--address-allow "a|b"] [--rhythm-widths 1440,768,390] [--out dir] [--root dir] [--port 5200] [--json] [--quick] [--stops] [--no-sweep] [--no-slow] [--no-reduced] [--no-hidden] [--no-gl-fallback] [--no-visuals] [--no-address] [--no-rhythm] [--no-rhythm-expand] [--no-motion-hooks] [--deadline seconds]');
+  console.error('usage: node consistency.mjs <url or file> [--widths 1440,1024,820,768,390] [--profile dir in the OS temp folder or .taste-skill] [--category ..] [--audience ..] [--place ..] [--products ..] [--primary ..] [--known-brand] [--page tech|gaming|software|product|place|service] [--tech-subject] [--address-allow "a|b"] [--rhythm-widths 1440,768,390] [--out dir] [--root dir] [--port 5200] [--json] [--quick] [--lite] [--stops] [--no-sweep] [--no-slow] [--no-reduced] [--no-hidden] [--no-gl-fallback] [--no-visuals] [--no-address] [--no-rhythm] [--no-rhythm-expand] [--no-motion-hooks] [--deadline seconds]');
   process.exit(2);
 }
 // a tablet is held upright: 820 (an iPad Air) is 1180 tall, 834 is 1194, 768 is 1024 (the judge's tablet: a full walk, not only the sweep's first screen)
